@@ -186,10 +186,6 @@ func (d DefaultBackupAdministrationImpl) RestoreBackup(ctx context.Context, back
 			if err != nil {
 				panic(fmt.Sprintf("cannot generate new dbName for %v", db))
 			}
-
-			for _, specialSymbol := range d.specialSymbols {
-				newDbName = strings.ReplaceAll(newDbName, specialSymbol, "_")
-			}
 			changedDbNames[db.Name] = newDbName
 		}
 	}
@@ -203,6 +199,10 @@ func (d DefaultBackupAdministrationImpl) RestoreBackup(ctx context.Context, back
 	return &track, nil
 }
 
+// generateNewDBName returns a new database name for a restore with renaming. Both restore APIs
+// use it. It replaces the adapter's special symbols with "_": the name is built from the
+// namespace, microservice name, prefix, or old name, and they may contain symbols that the
+// database does not allow in names, for example "-" in Cassandra keyspace names.
 func (d DefaultBackupAdministrationImpl) generateNewDBName(db dto.DbInfo, oldNameFormat bool) (newDbName string, err error) {
 	generatorMutex.Lock()
 	defer generatorMutex.Unlock()
@@ -218,6 +218,9 @@ func (d DefaultBackupAdministrationImpl) generateNewDBName(db dto.DbInfo, oldNam
 		if err != nil {
 			return newDbName, err
 		}
+	}
+	for _, specialSymbol := range d.specialSymbols {
+		newDbName = strings.ReplaceAll(newDbName, specialSymbol, "_")
 	}
 	return newDbName, nil
 }
